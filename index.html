@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reconocedor Navideño</title>
+  <style>
+    :root {
+      --rojo: #c0262d;
+      --rojo-oscuro: #8f1a20;
+      --verde: #1f6b3a;
+      --verde-oscuro: #144a28;
+      --dorado: #f2c14e;
+      --crema: #fff8ec;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      min-height: 100vh;
+      color: var(--crema);
+      background: linear-gradient(180deg, var(--verde-oscuro) 0%, var(--verde) 60%, #0e3320 100%);
+      overflow-x: hidden;
+    }
+    /* Nieve */
+    #nieve { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+    .copo {
+      position: absolute; top: -20px; color: #fff; opacity: .85;
+      animation: caer linear infinite;
+    }
+    @keyframes caer {
+      to { transform: translateY(110vh) translateX(40px); }
+    }
+    /* Luces */
+    .luces {
+      display: flex; justify-content: center; gap: 22px; padding: 10px 0;
+      background: var(--rojo-oscuro); border-bottom: 4px solid var(--dorado);
+      position: relative; z-index: 2;
+    }
+    .luces span {
+      width: 14px; height: 14px; border-radius: 50%;
+      animation: parpadeo 1.6s infinite;
+    }
+    .luces span:nth-child(4n+1) { background: #ff4d4d; }
+    .luces span:nth-child(4n+2) { background: var(--dorado); animation-delay: .4s; }
+    .luces span:nth-child(4n+3) { background: #5ee08a; animation-delay: .8s; }
+    .luces span:nth-child(4n)   { background: #6ec6ff; animation-delay: 1.2s; }
+    @keyframes parpadeo {
+      0%, 100% { opacity: 1; box-shadow: 0 0 10px currentColor; }
+      50% { opacity: .3; }
+    }
+    main {
+      position: relative; z-index: 2;
+      max-width: 760px; margin: 0 auto; padding: 28px 18px 50px;
+      text-align: center;
+    }
+    h1 { font-size: clamp(1.8rem, 5vw, 2.8rem); color: var(--dorado); text-shadow: 2px 2px 0 var(--rojo-oscuro); }
+    .sub { margin: 8px 0 22px; font-size: 1.05rem; }
+    .tarjeta {
+      background: rgba(255, 248, 236, .10);
+      border: 2px solid var(--dorado);
+      border-radius: 18px; padding: 20px;
+      backdrop-filter: blur(3px);
+    }
+    #contenedor-camara {
+      width: 100%; max-width: 400px; aspect-ratio: 1; margin: 0 auto 16px;
+      border-radius: 14px; overflow: hidden; border: 4px solid var(--rojo);
+      background: #0b2a19; display: flex; align-items: center; justify-content: center;
+    }
+    #contenedor-camara canvas { width: 100%; height: 100%; display: block; }
+    #placeholder { font-size: 4rem; }
+    button {
+      background: var(--rojo); color: #fff; border: 2px solid var(--dorado);
+      padding: 12px 28px; font-size: 1.05rem; font-weight: 700;
+      border-radius: 999px; cursor: pointer; transition: transform .15s, background .15s;
+    }
+    button:hover { background: var(--rojo-oscuro); transform: scale(1.05); }
+    button:disabled { opacity: .6; cursor: wait; transform: none; }
+    #resultado {
+      margin: 20px 0 6px; min-height: 90px;
+      background: var(--crema); color: var(--verde-oscuro);
+      border-radius: 14px; padding: 14px;
+      display: none;
+    }
+    #resultado .emoji { font-size: 2.6rem; }
+    #resultado .mensaje { font-size: 1.25rem; font-weight: 700; margin-top: 4px; }
+    #resultado .detalle { font-size: .95rem; margin-top: 4px; color: var(--rojo-oscuro); }
+    #barras { margin-top: 18px; text-align: left; }
+    .fila { margin-bottom: 10px; }
+    .fila .etiqueta { display: flex; justify-content: space-between; font-size: .95rem; margin-bottom: 3px; }
+    .pista { height: 12px; background: rgba(255,255,255,.2); border-radius: 999px; overflow: hidden; }
+    .relleno { height: 100%; width: 0; background: linear-gradient(90deg, var(--dorado), #ff7b5c); transition: width .2s; }
+    footer { margin-top: 22px; font-size: .85rem; opacity: .8; }
+    #error { color: #ffd2d2; margin-top: 12px; display: none; }
+  </style>
+</head>
+<body>
+  <div id="nieve"></div>
+  <div class="luces" aria-hidden="true">
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+  </div>
+
+  <main>
+    <h1>🎄 ¿Qué adorno navideño es? 🎁</h1>
+    <p class="sub">Muestra un objeto a la cámara y la inteligencia artificial te dirá qué es.</p>
+
+    <section class="tarjeta">
+      <div id="contenedor-camara"><span id="placeholder">🎅</span></div>
+      <button id="btn-iniciar" type="button" onclick="init()">Iniciar cámara</button>
+      <p id="error"></p>
+
+      <div id="resultado">
+        <div class="emoji" id="res-emoji"></div>
+        <div class="mensaje" id="res-mensaje"></div>
+        <div class="detalle" id="res-detalle"></div>
+      </div>
+
+      <div id="barras"></div>
+    </section>
+
+    <footer>Proyecto con Teachable Machine · Feliz Navidad ✨</footer>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+  <script>
+    // Enlace de tu modelo de Teachable Machine
+    const URL_MODELO = "https://teachablemachine.withgoogle.com/models/wjPHuOfug/";
+
+    // Mensajes según el nombre de la clase (busca palabras clave, sin importar mayúsculas ni tildes).
+    // Si cambias los nombres de tus clases, solo agrega o ajusta las palabras clave aquí.
+    const MENSAJES = [
+      { claves: ["arbol", "pino"],                emoji: "🎄", texto: "¡Detecté un árbol de Navidad!" },
+      { claves: ["regalo", "caja"],               emoji: "🎁", texto: "¡Detecté un regalo!" },
+      { claves: ["gorro", "sombrero"],            emoji: "🎅", texto: "¡Detecté un gorro de Papá Noel!" },
+      { claves: ["baston", "caramelo"],           emoji: "🍬", texto: "¡Detecté un bastón de caramelo!" },
+      { claves: ["noel", "santa"],                emoji: "🎅", texto: "¡Ho, ho, ho! Es Papá Noel." },
+      { claves: ["reno"],                         emoji: "🦌", texto: "¡Es uno de los renos de Papá Noel!" },
+      { claves: ["muneco", "nieve"],              emoji: "⛄", texto: "¡Detecté un muñeco de nieve!" },
+      { claves: ["duende", "elfo"],               emoji: "🧝", texto: "¡Es un duende de Navidad!" },
+      { claves: ["paneton", "panetón"],           emoji: "🍞", texto: "¡Detecté un panetón!" },
+      { claves: ["chocolate"],                    emoji: "☕", texto: "¡Un chocolatito caliente!" },
+      { claves: ["pavo"],                         emoji: "🍗", texto: "¡Detecté un pavo navideño!" },
+      { claves: ["estrella"],                     emoji: "⭐", texto: "¡Detecté una estrella!" },
+      { claves: ["bola", "esfera"],               emoji: "🔴", texto: "¡Detecté una bola navideña!" },
+      { claves: ["luz", "luces", "guirnalda"],    emoji: "✨", texto: "¡Detecté luces navideñas!" },
+      { claves: ["campana"],                      emoji: "🔔", texto: "¡Detecté una campana!" },
+      { claves: ["calcetin", "media"],            emoji: "🧦", texto: "¡Detecté una media navideña!" }
+    ];
+    const UMBRAL = 0.75;
+
+    let modelo, camara, totalClases, etiquetas = [], iniciado = false;
+
+    function normalizar(t) {
+      return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function esFondo(nombre) {
+      const n = normalizar(nombre);
+      return ["fondo", "nada", "vacio", "ninguno"].some(p => n.includes(p));
+    }
+
+    function mensajePara(nombre) {
+      const n = normalizar(nombre);
+      for (const m of MENSAJES) {
+        if (m.claves.some(c => n.includes(normalizar(c)))) return m;
+      }
+      return { emoji: "🎄", texto: "¡Detecté: " + nombre + "!" };
+    }
+
+    // Nieve
+    (function crearNieve() {
+      const cont = document.getElementById("nieve");
+      for (let i = 0; i < 40; i++) {
+        const c = document.createElement("span");
+        c.className = "copo";
+        c.textContent = "❄";
+        c.style.left = Math.random() * 100 + "vw";
+        c.style.fontSize = (10 + Math.random() * 16) + "px";
+        c.style.animationDuration = (6 + Math.random() * 8) + "s";
+        c.style.animationDelay = (-Math.random() * 10) + "s";
+        cont.appendChild(c);
+      }
+    })();
+
+    async function init() {
+      if (iniciado) return;
+      const btn = document.getElementById("btn-iniciar");
+      const error = document.getElementById("error");
+      btn.disabled = true;
+      btn.textContent = "Cargando modelo...";
+      error.style.display = "none";
+
+      try {
+        modelo = await tmImage.load(URL_MODELO + "model.json", URL_MODELO + "metadata.json");
+        totalClases = modelo.getTotalClasses();
+        etiquetas = modelo.getClassLabels();
+
+        camara = new tmImage.Webcam(400, 400, true);
+        await camara.setup();
+        await camara.play();
+
+        const cont = document.getElementById("contenedor-camara");
+        cont.innerHTML = "";
+        cont.appendChild(camara.canvas);
+
+        // Crear una barra por cada clase
+        const barras = document.getElementById("barras");
+        barras.innerHTML = "";
+        etiquetas.forEach((et, i) => {
+          const fila = document.createElement("div");
+          fila.className = "fila";
+          fila.innerHTML =
+            '<div class="etiqueta"><span>' + et + '</span><span id="pct-' + i + '">0%</span></div>' +
+            '<div class="pista"><div class="relleno" id="barra-' + i + '"></div></div>';
+          barras.appendChild(fila);
+        });
+
+        iniciado = true;
+        btn.style.display = "none";
+        window.requestAnimationFrame(bucle);
+      } catch (e) {
+        console.error(e);
+        btn.disabled = false;
+        btn.textContent = "Iniciar cámara";
+        error.textContent = "No se pudo iniciar. Revisa que permitiste la cámara y que abriste la página con Live Server o desde internet (https).";
+        error.style.display = "block";
+      }
+    }
+
+    async function bucle() {
+      camara.update();
+      await predecir();
+      window.requestAnimationFrame(bucle);
+    }
+
+    async function predecir() {
+      const pred = await modelo.predict(camara.canvas);
+      let mejor = pred[0], mejorIdx = 0;
+
+      pred.forEach((p, i) => {
+        const pct = Math.round(p.probability * 100);
+        document.getElementById("barra-" + i).style.width = pct + "%";
+        document.getElementById("pct-" + i).textContent = pct + "%";
+        if (p.probability > mejor.probability) { mejor = p; mejorIdx = i; }
+      });
+
+      const caja = document.getElementById("resultado");
+      const emoji = document.getElementById("res-emoji");
+      const msg = document.getElementById("res-mensaje");
+      const det = document.getElementById("res-detalle");
+      caja.style.display = "block";
+
+      if (mejor.probability < UMBRAL) {
+        emoji.textContent = "🤔";
+        msg.textContent = "No estoy segura, acerca el objeto.";
+        det.textContent = "";
+      } else if (esFondo(mejor.className)) {
+        emoji.textContent = "👀";
+        msg.textContent = "Muéstrame un adorno navideño.";
+        det.textContent = "";
+      } else {
+        const m = mensajePara(mejor.className);
+        emoji.textContent = m.emoji;
+        msg.textContent = m.texto;
+        det.textContent = "Seguridad: " + Math.round(mejor.probability * 100) + "%";
+      }
+    }
+  </script>
+</body>
+</html>
